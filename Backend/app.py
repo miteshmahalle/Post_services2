@@ -19,7 +19,8 @@ app.secret_key = SECRET_KEY
 
 # Enable CORS so React can call Flask APIs
 CORS(app,
-     origins=["https://post-services2.vercel.app"],
+     origins=["http://localhost:3000",
+        "http://127.0.0.1:3000"],
      supports_credentials=True,
      allow_headers=["Content-Type", "Authorization"],
      methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
@@ -41,4 +42,4 @@ def health():
     return jsonify({"status": "ok", "message": "API running"})
 
 # if __name__ == '__main__':
-#     app.run()
+#    app.run()
