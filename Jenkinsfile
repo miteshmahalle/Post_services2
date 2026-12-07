@@ -27,19 +27,21 @@ pipeline {
             }
         }
 
+        
         stage('Gitleaks Secret Scan') {
-            steps {
-                echo 'Scanning repository for exposed secrets'
+             steps {
+                 echo 'Scanning BRSR repository for exposed secrets'
 
-                sh '''
-                    gitleaks version
-                    gitleaks detect \
-                        --source . \
-                        --verbose \
-                        --redact
+             sh '''
+                 gitleaks detect \
+                    --source . \
+                    --config .gitleaks.toml \
+                    --verbose \
+                    --redact
                 '''
             }
         }
+
 
         stage('Backend Validation') {
             steps {
