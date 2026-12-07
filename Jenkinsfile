@@ -72,6 +72,33 @@ pipeline {
                 }
             }
         }
+
+        stage('OWASP Dependency Check') {
+            steps {
+                echo 'Scanning BRSR application dependencies'
+
+                dependencyCheck(
+                      odcInstallation: 'DP-Check',
+                      additionalArguments: '''
+                          --project "BRSR Application"
+                          --scan "${WORKSPACE}/Backend"
+                          --scan "${WORKSPACE}/frontend"
+                          --exclude "**/venv/**"
+                          --exclude "**/node_modules/**"
+                          --exclude "**/build/**"
+                          --format HTML
+                          --format XML
+                          --out "${WORKSPACE}/dependency-check-report"
+                       '''
+        )
+
+        archiveArtifacts(
+            artifacts: 'dependency-check-report/**',
+            allowEmptyArchive: false
+        )
+    }
+}
+
     }
 
     post {
