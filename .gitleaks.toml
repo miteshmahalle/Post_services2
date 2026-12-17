@@ -1,0 +1,15 @@
+
+title = "BRSR Gitleaks Configuration"
+
+# Keep all default Gitleaks security rules
+[extend]
+useDefault = true
+
+# Exclude only known false-positive files
+[allowlist]
+description = "Verified BRSR false positives"
+
+paths = [
+    '''Backend/venv/.*''',
+    '''frontend/src/utils/icons/summaryImg1\.ts$'''
+]

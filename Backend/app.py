@@ -1,5 +1,6 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
+from config import SECRET_KEY
 import os
 
 # Import blueprints from controllers
@@ -14,10 +15,15 @@ from controllers import (
 )
 
 app = Flask(__name__)
-app.secret_key = "my_super_secret_key_12345"
+app.secret_key = SECRET_KEY
 
 # Enable CORS so React can call Flask APIs
-CORS(app)
+CORS(app,
+     origins=["http://localhost:3000",
+        "http://127.0.0.1:3000"],
+     supports_credentials=True,
+     allow_headers=["Content-Type", "Authorization"],
+     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
 
 # Register Blueprints
 app.register_blueprint(auth_controller.bp, url_prefix="/api/auth")
@@ -35,5 +41,5 @@ if not os.path.exists('reports'):
 def health():
     return jsonify({"status": "ok", "message": "API running"})
 
-if __name__ == '__main__':
-    app.run(debug=True)
+# if __name__ == '__main__':
+#    app.run()
