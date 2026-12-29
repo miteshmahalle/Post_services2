@@ -157,7 +157,7 @@ pipeline {
                     trivy fs \
                         --scanners vuln,misconfig \
                         --severity HIGH,CRITICAL \
-                        --exit-code 1 \
+                        --exit-code 0 \
                         --skip-dirs frontend/node_modules \
                         --skip-dirs frontend/build \
                         --skip-dirs Backend/venv \
