@@ -112,6 +112,7 @@ pipeline {
                         --exclude "**/build/**"
                         --format HTML
                         --format XML
+                        --ossIndexRemoteErrorWarnOnly true
                         --out "${WORKSPACE}/dependency-check-report"
                     '''
                 )
