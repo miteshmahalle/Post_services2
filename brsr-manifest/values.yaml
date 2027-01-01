@@ -1,0 +1,76 @@
+
+# NGINX reverse proxy
+nginx:
+  replicaCount: 2
+
+  image:
+    repository: nginx
+    tag: stable-alpine
+    pullPolicy: IfNotPresent
+
+  service:
+    type: LoadBalancer
+    port: 80
+    targetPort: 80
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+
+# React frontend
+frontend:
+  replicaCount: 2
+
+  image:
+    repository: bobber2754/brsr-frontend
+    tag: REPLACE_WITH_CI_TAG
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 3000
+    targetPort: 3000
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+
+# Flask backend
+backend:
+  replicaCount: 2
+
+  image:
+    repository: bobber2754/brsr-backend
+    tag: REPLACE_WITH_CI_TAG
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8000
+    targetPort: 8000
+
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  secret:
+    name: brsr-backend-secret
+
+
+#- Two replicas: Provides basic availability and allows rolling updates.
+#- ClusterIP: Frontend and backend are accessible internally, not directly exposed to the internet.
+#- LoadBalancer: Only the NGINX gateway is externally exposed through K3s ServiceLB.

@@ -1,3 +1,4 @@
+
 pipeline {
 
     agent {
@@ -17,6 +18,10 @@ pipeline {
     }
 
     stages {
+
+        // ==========================================
+        // 1. CHECKOUT
+        // ==========================================
 
         stage('Checkout') {
             steps {
@@ -48,7 +53,76 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 2. DETECT RELEVANT CHANGES
+        // ==========================================
+
+        stage('Detect Relevant Changes') {
+            steps {
+                script {
+
+                    def previousCommit = env.GIT_PREVIOUS_COMMIT
+
+                    if (!previousCommit?.trim() ||
+                        !(previousCommit ==~ /[0-9a-fA-F]{40}/)) {
+
+                        env.RUN_CI = 'true'
+
+                        echo 'First build or previous commit unavailable.'
+                        echo 'Running CI safely.'
+
+                    } else {
+
+                        def changedFiles = sh(
+                            script: "git diff --name-only ${previousCommit} HEAD",
+                            returnStdout: true
+                        ).trim()
+
+                        def files = changedFiles
+                            ? changedFiles.split('\n').findAll { it.trim() }
+                            : []
+
+                        def excludedPaths = [
+                            'brsr-manifest/',
+                            'argocd/',
+                            'Jenkinsfile-cd'
+                        ]
+
+                        def relevantFiles = files.findAll { path ->
+
+                            !excludedPaths.any { excluded ->
+
+                                excluded.endsWith('/')
+                                    ? path.startsWith(excluded)
+                                    : path == excluded
+                            }
+                        }
+
+                        env.RUN_CI =
+                            relevantFiles.isEmpty() ? 'false' : 'true'
+
+                        echo "Previous commit: ${previousCommit}"
+                        echo "Changed files: ${files}"
+                        echo "Relevant files: ${relevantFiles}"
+                        echo "RUN_CI: ${env.RUN_CI}"
+                    }
+                }
+            }
+        }
+
+
+        // ==========================================
+        // 3. GITLEAKS SECRET SCAN
+        // ==========================================
+
         stage('Gitleaks Secret Scan') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Scanning BRSR repository for exposed secrets'
 
@@ -63,7 +137,18 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 4. BACKEND VALIDATION
+        // ==========================================
+
         stage('Backend Validation') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Checking Python backend syntax'
 
@@ -79,9 +164,21 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 5. FRONTEND BUILD
+        // ==========================================
+
         stage('Frontend Build') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 dir('frontend') {
+
                     echo 'Building React frontend'
 
                     sh '''
@@ -97,7 +194,18 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 6. OWASP DEPENDENCY CHECK
+        // ==========================================
+
         stage('OWASP Dependency Check') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Scanning BRSR application dependencies'
 
@@ -125,12 +233,25 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 7. SONARQUBE ANALYSIS
+        // ==========================================
+
         stage('SonarQube Code Analysis') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 script {
+
                     def scannerHome = tool 'SonarScanner'
 
                     withSonarQubeEnv('SonarQube') {
+
                         sh """
                             ${scannerHome}/bin/sonar-scanner
                         """
@@ -140,16 +261,40 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 8. SONARQUBE QUALITY GATE
+        // ==========================================
+
         stage('SonarQube Quality Gate') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
+
                 timeout(time: 10, unit: 'MINUTES') {
+
                     waitForQualityGate abortPipeline: true
                 }
             }
         }
 
 
+        // ==========================================
+        // 9. TRIVY FILESYSTEM SCAN
+        // ==========================================
+
         stage('Trivy Filesystem Scan') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Scanning application dependencies and configuration'
 
@@ -167,7 +312,18 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 10. DOCKER IMAGE BUILD
+        // ==========================================
+
         stage('Docker Image Build') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Building BRSR application Docker images'
 
@@ -187,7 +343,18 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 11. TRIVY IMAGE SCAN
+        // ==========================================
+
         stage('Trivy Image Scan') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Scanning application images for HIGH and CRITICAL vulnerabilities'
 
@@ -206,7 +373,18 @@ pipeline {
         }
 
 
+        // ==========================================
+        // 12. DOCKER HUB PUSH
+        // ==========================================
+
         stage('Docker Hub Push') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
             steps {
                 echo 'Pushing verified images to Docker Hub'
 
@@ -235,15 +413,60 @@ pipeline {
             }
         }
 
+
+        // ==========================================
+        // 13. TRIGGER CD PIPELINE
+        // ==========================================
+
+        stage('Trigger CD Pipeline') {
+
+            when {
+                expression {
+                    env.RUN_CI == 'true'
+                }
+            }
+
+            steps {
+
+                echo "Triggering CD with image tag: ${IMAGE_TAG}"
+
+                build(
+                    job: 'post-cd',
+                    wait: false,
+                    parameters: [
+                        string(
+                            name: 'IMAGE_TAG',
+                            value: env.IMAGE_TAG
+                        )
+                    ]
+                )
+            }
+        }
+
     }
 
+
+    // ==========================================
+    // POST BUILD ACTIONS
+    // ==========================================
 
     post {
 
         success {
-            echo 'BRSR CI PIPELINE SUCCESSFUL'
+            script {
 
-            echo "Docker images pushed with tag: ${env.IMAGE_TAG}"
+                if (env.RUN_CI == 'true') {
+
+                    echo 'BRSR CI PIPELINE SUCCESSFUL'
+
+                    echo "Docker images pushed with tag: ${env.IMAGE_TAG}"
+
+                } else {
+
+                    echo 'Deployment-only changes detected.'
+                    echo 'CI stages skipped successfully.'
+                }
+            }
         }
 
         failure {

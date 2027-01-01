@@ -1,0 +1,172 @@
+
+pipeline {
+    agent {
+        label 'worker'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+    }
+
+    parameters {
+        string(
+            name: 'IMAGE_TAG',
+            defaultValue: '',
+            trim: true,
+            description: 'Docker image tag received from Jenkins CI'
+        )
+    }
+
+    environment {
+        GIT_BRANCH = 'main'
+    }
+
+    stages {
+
+        stage('Validate Image Tag') {
+            steps {
+                script {
+                    if (!params.IMAGE_TAG?.trim()) {
+                        error 'IMAGE_TAG parameter is missing!'
+                    }
+
+                    if (!(params.IMAGE_TAG ==~ /^[0-9a-f]{12}$/)) {
+                        error 'Invalid IMAGE_TAG. Expected a 12-character Git commit tag.'
+                    }
+
+                    echo "Image tag received: ${params.IMAGE_TAG}"
+                }
+            }
+        }
+
+        stage('Checkout Repository') {
+            steps {
+                checkout scm
+
+                sh '''
+                    echo "Repository checkout completed"
+                    git branch --show-current
+                    git status --short
+                '''
+            }
+        }
+
+        stage('Update Helm Image Tags') {
+            steps {
+                withEnv(["IMAGE_TAG=${params.IMAGE_TAG}"]) {
+                    sh '''
+                        python3 - <<'PY'
+import os
+import re
+
+path = "brsr-manifest/values.yaml"
+tag = os.environ["IMAGE_TAG"]
+
+with open(path, "r") as f:
+    lines = f.readlines()
+
+def update_tag(section):
+    start = None
+
+    for i, line in enumerate(lines):
+        if re.match(rf"^{section}:\\s*$", line):
+            start = i
+            break
+
+    if start is None:
+        raise Exception(f"{section} section not found")
+
+    end = len(lines)
+
+    for i in range(start + 1, len(lines)):
+        if re.match(r"^[A-Za-z0-9_-]+:\\s*$", lines[i]):
+            end = i
+            break
+
+    image_indent = None
+    tag_updated = False
+
+    for i in range(start + 1, end):
+        line = lines[i]
+        indent = len(line) - len(line.lstrip())
+
+        if re.match(r"^\\s*image:\\s*$", line):
+            image_indent = indent
+            continue
+
+        if image_indent is not None:
+            if line.strip() and indent <= image_indent:
+                image_indent = None
+                continue
+
+            if re.match(r"^\\s*tag:\\s*", line):
+                prefix = line[:len(line) - len(line.lstrip())]
+                lines[i] = f"{prefix}tag: {tag}\\n"
+                tag_updated = True
+                break
+
+    if not tag_updated:
+        raise Exception(f"Image tag not found under {section}.image")
+
+for section in ("frontend", "backend"):
+    update_tag(section)
+
+with open(path, "w") as f:
+    f.writelines(lines)
+
+print("Frontend and backend image tags updated:", tag)
+PY
+
+                        echo "Updated Helm values:"
+                        grep -n -A5 'image:' brsr-manifest/values.yaml
+                    '''
+                }
+            }
+        }
+
+        stage('Commit and Push Helm Changes') {
+            steps {
+                script {
+                    def changes = sh(
+                        script: 'git diff --quiet -- brsr-manifest/values.yaml',
+                        returnStatus: true
+                    )
+
+                    if (changes == 0) {
+                        echo 'No Helm changes to commit.'
+                    } else {
+                        sh """
+                            git config user.name "jenkins-cd"
+                            git config user.email "jenkins@localhost"
+
+                            git add brsr-manifest/values.yaml
+
+                            git commit -m "chore: update BRSR image tags to ${params.IMAGE_TAG}"
+                        """
+
+                        withCredentials([
+                            gitUsernamePassword(
+                                credentialsId: 'github',
+                                gitToolName: 'Default'
+                            )
+                        ]) {
+                            sh 'git push origin HEAD:branch_mitesh'
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CD pipeline completed successfully. Helm changes pushed to GitHub.'
+        }
+
+        failure {
+            echo 'CD pipeline failed. Check the Jenkins console output.'
+        }
+    }
+}

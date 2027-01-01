@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+
+metadata:
+  name: brsr
+  namespace: argocd
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/miteshmahalle/Post_services2.git
+    targetRevision: branch_mitesh
+    path: brsr-manifest
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: brsr
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+  syncOptions:
+    - CreateNamespace=true
