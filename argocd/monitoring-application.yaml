@@ -10,7 +10,8 @@ spec:
     repoURL: https://github.com/miteshmahalle/Post_services2.git
     targetRevision: branch_mitesh
     path: monitoring
-
+    helm:
+      skipCrds: true
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
