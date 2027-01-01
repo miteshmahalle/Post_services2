@@ -28,7 +28,7 @@ frontend:
 
   image:
     repository: bobber2754/brsr-frontend
-    tag: 613b403679fd
+    tag: dab09230866e
     pullPolicy: IfNotPresent
 
   service:
@@ -51,7 +51,7 @@ backend:
 
   image:
     repository: bobber2754/brsr-backend
-    tag: 613b403679fd
+    tag: dab09230866e
     pullPolicy: IfNotPresent
 
   service:
