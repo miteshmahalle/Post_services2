@@ -28,7 +28,7 @@ frontend:
 
   image:
     repository: bobber2754/brsr-frontend
-    tag: REPLACE_WITH_CI_TAG
+    tag: e43d470b30b7
     pullPolicy: IfNotPresent
 
   service:
@@ -51,7 +51,7 @@ backend:
 
   image:
     repository: bobber2754/brsr-backend
-    tag: REPLACE_WITH_CI_TAG
+    tag: e43d470b30b7
     pullPolicy: IfNotPresent
 
   service:
