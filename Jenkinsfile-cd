@@ -20,7 +20,7 @@ pipeline {
     }
 
     environment {
-        GIT_BRANCH = 'main'
+        GIT_BRANCH = 'branch_mitesh'
     }
 
     stages {
@@ -143,7 +143,7 @@ PY
 
                             git add brsr-manifest/values.yaml
 
-                            git commit -m "chore: update BRSR image tags to ${params.IMAGE_TAG}"
+                            git commit -m "chore: update BRSR image tags to ${params.IMAGE_TAG} [skip ci]"
                         """
 
                         withCredentials([
