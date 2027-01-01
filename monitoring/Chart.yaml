@@ -1,0 +1,10 @@
+apiVersion: v2
+name: brsr-monitoring
+description: Prometheus and Grafana monitoring stack for BRSR on K3s
+type: application
+version: 1.0.0
+
+dependencies:
+  - name: kube-prometheus-stack
+    version: 97.3.1
+    repository: https://prometheus-community.github.io/helm-charts
