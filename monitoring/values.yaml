@@ -21,6 +21,9 @@ kube-prometheus-stack:
           memory: 2Gi
 
   grafana:
+    service:
+      type: NodePort
+      nodePort: 30300
     persistence:
       enabled: true
       type: pvc
